@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal de Boletins Escolares - URE Bragança Paulista</title>
+    <!-- CSS Dependencies -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- JS Dependencies -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <style>
+        :root {
+            --primary-slate: #0f172a;
+            --secondary-slate: #1e293b;
+            --bg-page: #f8fafc;
+            --card-border: #e2e8f0;
+            --text-dark: #334155;
+            --text-muted: #64748b;
+
+            --soft-green-bg: #ecfdf5;
+            --soft-green-border: #a7f3d0;
+            --soft-green-accent: #10b981;
+
+            --soft-amber-accent: #f59e0b;
+            --soft-red-accent: #f43f5e;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        body { background-color: var(--bg-page); color: var(--text-dark); padding: 20px; font-size: 14px; }
+        .dashboard-container { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+        /* File Upload Zone */
+        .upload-card-box { background: #fff; border: 2px dashed #cbd5e1; border-radius: 12px; padding: 20px; text-align: center; cursor: pointer; transition: border-color 0.2s; }
+        .upload-card-box:hover { border-color: var(--soft-green-accent); }
+        
+        /* Selectors & Bars */
+        .school-selector-bar { background: #fff; border: 1px solid var(--card-border); padding: 12px 20px; border-radius: 12px; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .school-selector-bar select { padding: 8px 14px; border-radius: 6px; border: 1px solid #cbd5e1; background-color: #fff; font-weight: 600; color: var(--primary-slate); flex-grow: 1; outline: none; }
+
+        /* Header Section */
+        .header-section { background: #fff; border: 1px solid var(--card-border); border-radius: 12px; padding: 24px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+        .header-titles .sub-title { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .header-titles h1 { font-size: 1.6rem; color: var(--primary-slate); margin: 4px 0; }
+        .btn-print { background: var(--primary-slate); color: #fff; border: none; padding: 10px 18px; border-radius: 6px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+
+        /* Top KPIs Grid */
+        .kpi-top-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+        .kpi-card { background: #fff; border: 1px solid var(--card-border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; }
+        .kpi-label { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); }
+        .kpi-val-group { display: flex; align-items: baseline; gap: 10px; margin: 8px 0; }
+        .kpi-value { font-size: 1.8rem; font-weight: 800; color: var(--primary-slate); }
+        .kpi-sub { font-size: 0.75rem; color: var(--text-muted); }
+
+        /* Badges */
+        .delta-tag { font-size: 0.75rem; font-weight: 700; padding: 3px 8px; border-radius: 4px; }
+        .delta-pos { background-color: #dcfce7; color: #15803d; }
+        .delta-neg { background-color: #ffe4e6; color: #e11d48; }
+        .delta-neu { background-color: #f1f5f9; color: #475569; }
+
+        /* Content Cards & Tables */
+        .content-card { background: #fff; border: 1px solid var(--card-border); border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+        .card-title { font-weight: 700; color: var(--primary-slate); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; font-size: 1rem; border-bottom: 1px solid #f1f5f9; padding-bottom: 10px; }
+        .data-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; text-align: center; }
+        .data-table th, .data-table td { padding: 10px 12px; border-bottom: 1px solid #f1f5f9; }
+        .data-table th { background-color: #f8fafc; color: var(--text-muted); font-weight: 700; font-size: 0.75rem; text-transform: uppercase; }
+
+        /* Segment Grid */
+        .segment-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .segment-box { border: 1px solid var(--card-border); border-radius: 8px; overflow: hidden; }
+        .segment-header { padding: 10px 14px; font-weight: 700; color: #fff; font-size: 0.85rem; }
+        .af-header { background-color: #0284c7; }
+        .em-header { background-color: #0f172a; }
+        .segment-metrics { padding: 14px; display: flex; flex-direction: column; gap: 8px; background: #fff; }
+        .metric-item { display: flex; justify-content: space-between; font-size: 0.85rem; }
+
+        /* Chart Area */
+        .chart-container-box { height: 280px; position: relative; width: 100%; }
+
+        /* Toolbar & Controls */
+        .filter-toolbar { display: flex; gap: 12px; margin-bottom: 12px; }
+        .filter-toolbar input, .filter-toolbar select { padding: 8px 12px; border-radius: 6px; border: 1px solid #cbd5e1; outline: none; }
+        .filter-toolbar input { flex-grow: 1; }
+
+        /* Print A4 Configuration */
+        @media print {
+            @page { size: A4 portrait; margin: 10mm; }
+            body { background: #fff; padding: 0; font-size: 11px; }
+            .no-print { display: none !important; }
+            .dashboard-container { gap: 12px; }
+            .content-card, .kpi-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; page-break-inside: avoid; }
+            .chart-container-box { height: 200px !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <main class="dashboard-container" role="main">
+
+        <!-- Mapeamento & Carga do Excel das 65 Escolas -->
+        <section class="upload-card-box no-print" onclick="document.getElementById('fileInput').click()">
+            <i class="fa-solid fa-file-excel" style="font-size: 2.2rem; color: #10b981; margin-bottom: 8px;"></i>
+            <p><strong>Clique para carregar ou arraste a Planilha da URE (.xlsx / .csv)</strong></p>
+            <span style="font-size: 0.8rem; color: var(--text-muted);">Compatível com o layout oficial da Avaliação de Desempenho (65 Escolas)</span>
+            <input type="file" id="fileInput" accept=".xlsx, .xls, .csv" style="display: none;" onchange="ExcelEngine.lerArquivo(event)">
+        </section>
+
+        <!-- Seletor de Escolas -->
+        <nav class="school-selector-bar no-print" aria-label="Seletor de Escolas">
+            <label for="selectEscola"><i class="fa-solid fa-school"></i> Unidade Escolar:</label>
+            <select id="selectEscola" onchange="PortalCore.carregarEscola(this.value)">
+                <option value="">Aguardando carregamento da planilha...</option>
+            </select>
+        </nav>
+
+        <!-- Header do Boletim -->
+        <header class="header-section">
+            <div class="header-titles">
+                <div class="sub-title">UNIDADE REGIONAL DE ENSINO DE BRAGANÇA PAULISTA</div>
+                <h1 id="nomeEscola">Aguardando Planilha...</h1>
+                <p style="color: var(--text-muted); font-size: 0.85rem;">Boletim de Desempenho Acadêmico e Assiduidade Escolar</p>
+            </div>
+            <div class="header-actions no-print">
+                <button onclick="window.print()" class="btn-print">
+                    <i class="fa-solid fa-file-pdf"></i> Imprimir A4
+                </button>
+            </div>
+        </header>
+
+        <!-- Top KPIs -->
+        <section class="kpi-top-grid">
+            <article class="kpi-card">
+                <span class="kpi-label"><i class="fa-solid fa-chart-line"></i> Média Escola</span>
+                <div class="kpi-val-group">
+                    <span class="kpi-value" id="kpiMediaGeral">0,00</span>
+                    <span class="kpi-badge delta-tag delta-neu" id="kpiEvolucaoBadge">---</span>
+                </div>
+                <span class="kpi-sub">Última Prova Paulista realizada</span>
+            </article>
+
+            <article class="kpi-card">
+                <span class="kpi-label"><i class="fa-solid fa-user-check"></i> Assiduidade (IFA)</span>
+                <div class="kpi-val-group">
+                    <span class="kpi-value" id="kpiFreqGlobal">0,00%</span>
+                    <span class="kpi-badge delta-tag delta-neu" id="kpiFreqBadge">Meta IFA</span>
+                </div>
+                <span class="kpi-sub" id="kpiFreqSub">Frequência média das turmas</span>
+            </article>
+
+            <article class="kpi-card">
+                <span class="kpi-label"><i class="fa-solid fa-bullseye"></i> Meta IDESP Ouro</span>
+                <div class="kpi-val-group">
+                    <span class="kpi-value" id="kpiMetaIdesp">0,00</span>
+                    <span class="kpi-badge delta-tag delta-neu" id="kpiMetaBadge">---</span>
+                </div>
+                <span class="kpi-sub" id="kpiMetaSub">Projeção Regional</span>
+            </article>
+        </section>
+
+        <!-- Gráfico Trajetória com Linha de Meta Fixa -->
+        <section class="content-card">
+            <div class="card-title"><i class="fa-solid fa-chart-area"></i> Trajetória de Desempenho Acadêmico & Projeção</div>
+            <div class="chart-container-box">
+                <canvas id="evolutionChart"></canvas>
+            </div>
+        </section>
+
+        <!-- Comparativo de Segmentos (AF vs EM) -->
+        <section class="content-card" id="cardSegmentos">
+            <div class="card-title"><i class="fa-solid fa-layer-group"></i> Comparativo por Segmento Escolar</div>
+            <div class="segment-grid">
+                <div class="segment-box">
+                    <div class="segment-header af-header"><i class="fa-solid fa-child"></i> ANOS FINAIS (AF)</div>
+                    <div class="segment-metrics">
+                        <div class="metric-item"><span>Média Atual:</span><strong id="afMedia">0,00</strong></div>
+                        <div class="metric-item"><span>Assiduidade:</span><strong id="afFreq">0,00%</strong></div>
+                    </div>
+                </div>
+                <div class="segment-box">
+                    <div class="segment-header em-header"><i class="fa-solid fa-graduation-cap"></i> ENSINO MÉDIO (EM)</div>
+                    <div class="segment-metrics">
+                        <div class="metric-item"><span>Média Atual:</span><strong id="emMedia">0,00</strong></div>
+                        <div class="metric-item"><span>Assiduidade:</span><strong id="emFreq">0,00%</strong></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tabela Multietapas da Escola -->
+        <section class="content-card">
+            <div class="card-title"><i class="fa-solid fa-table-list"></i> Detalhamento por Turma e Variação em Pontos</div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="text-align: left;">SÉRIE / ETAPA</th>
+                        <th>SARESP</th>
+                        <th>1ª PROVA</th>
+                        <th>2ª PROVA</th>
+                        <th class="p3-column" style="display: none;">3ª PROVA</th>
+                        <th>EVOLUÇÃO TOTAL</th>
+                        <th>SITUAÇÃO</th>
+                    </tr>
+                </thead>
+                <tbody id="tbodyTurmas"></tbody>
+            </table>
+        </section>
+
+        <!-- PAINEL DA REGIONAL (65 ESCOLAS, FILTROS AMPLIADOS & PAGINAÇÃO) -->
+        <section class="content-card no-print" style="margin-top: 20px;">
+            <div class="card-title"><i class="fa-solid fa-globe"></i> Visão Consolidada da URE (65 Escolas)</div>
+            
+            <div class="filter-toolbar">
+                <input type="text" id="inputSearch" placeholder="🔍 Buscar escola por nome..." onkeyup="AnalyticsCore.filtrarTabela()">
+                
+                <select id="filterCenario" onchange="AnalyticsCore.filtrarTabela()">
+                    <option value="TODOS">Todos os Cenários</option>
+                    
+                    <!-- Metas Individuais -->
+                    <option value="IDESP_OK">Atingiram a Meta IDESP</option>
+                    <option value="IDESP_NOK">Abaixo da Meta IDESP</option>
+                    <option value="IFA_OK">Atingiram a Meta de Frequência (IFA)</option>
+                    <option value="IFA_NOK">Abaixo da Meta de Frequência (IFA)</option>
+                    
+                    <!-- Combinações Avançadas -->
+                    <option value="AMBAS_OK">🎯 Excelência: Atingiram IDESP e IFA</option>
+                    <option value="APENAS_IDESP">📈 Apenas Meta IDESP (IFA Abaixo)</option>
+                    <option value="APENAS_IFA">🙋 Apenas Meta IFA (IDESP Abaixo)</option>
+                    <option value="AMBAS_NOK">⚠️ Alerta: Abaixo em IDESP e IFA</option>
+                </select>
+            </div>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="text-align: left;">UNIDADE ESCOLAR</th>
+                        <th>ÚLTIMA MÉDIA</th>
+                        <th>META IDESP</th>
+                        <th>DIFERENÇA</th>
+                        <th>ASSIDUIDADE</th>
+                        <th>STATUS IDESP / IFA</th>
+                    </tr>
+                </thead>
+                <tbody id="tbodyRegional"></tbody>
+            </table>
+
+            <!-- CONTROLES DE PAGINAÇÃO -->
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 0.85rem;">
+                <div>
+                    <label for="selectQtdPagina">Exibir:</label>
+                    <select id="selectQtdPagina" onchange="AnalyticsCore.setItensPorPagina(this.value)" style="padding: 4px 8px; border-radius: 4px; border: 1px solid #cbd5e1;">
+                        <option value="10" selected>10 escolas por página</option>
+                        <option value="15">15 escolas por página</option>
+                        <option value="25">25 escolas por página</option>
+                    </select>
+                </div>
+
+                <span id="infoPagina" style="color: var(--text-muted); font-weight: 600;">Página 1 de 1</span>
+
+                <div style="display: flex; gap: 6px;">
+                    <button id="btnAnt" onclick="AnalyticsCore.mudarPagina(-1)" style="padding: 6px 12px; border-radius: 4px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer;">
+                        <i class="fa-solid fa-chevron-left"></i> Anterior
+                    </button>
+                    <button id="btnProx" onclick="AnalyticsCore.mudarPagina(1)" style="padding: 6px 12px; border-radius: 4px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer;">
+                        Próxima <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // Data Sanitizer Pipeline
+        const DataSanitizer = {
+            normalizarNota: function(val) {
+                if (val === null || val === undefined || isNaN(val)) return null;
+                let num = parseFloat(val);
+                if (num > 10.0) num = num / 10.0;
+                return Math.min(Math.max(num, 0), 10.0);
+            },
+            normalizarFrequencia: function(val) {
+                if (val === null || val === undefined || isNaN(val)) return 0;
+                let num = parseFloat(val);
+                if (num <= 1.0) num = num * 100.0;
+                return Math.min(Math.max(num, 0), 100.0);
+            }
+        };
+
+        // Engine de Leitura Excel/CSV
+        const ExcelEngine = {
+            lerArquivo: function(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheetName = workbook.SheetNames[0];
+                    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName]);
+
+                    const possuiP3 = rows.length > 0 && ('3ª PROVA PAULISTA' in rows[0]);
+                    const escolasMap = {};
+
+                    rows.forEach(r => {
+                        const nome = String(r['ESCOLA ESTADUAL'] || '').trim();
+                        if (!nome) return;
+
+                        if (!escolasMap[nome]) {
+                            escolasMap[nome] = {
+                                nome: nome,
+                                metaIFA: DataSanitizer.normalizarFrequencia(r['META IFA PARA 2026']),
+                                metaIDESP: parseFloat(r['META IDESP 2026 - OURO']) || 0,
+                                turmas: [],
+                                temP3: possuiP3
+                            };
+                        }
+
+                        escolasMap[nome].turmas.push({
+                            sec: String(r['SEC'] || '').trim(),
+                            serie: String(r['ANO / SÉRIE']) + (r['SEC'] === 'EM' ? 'ª Série' : 'º Ano'),
+                            saresp: DataSanitizer.normalizarNota(r['SARESP (ANO ANTERIOR)']),
+                            p1: DataSanitizer.normalizarNota(r['1ª PROVA PAULISTA']),
+                            p2: DataSanitizer.normalizarNota(r['2ª PROVA PAULISTA']),
+                            p3: possuiP3 ? DataSanitizer.normalizarNota(r['3ª PROVA PAULISTA']) : null,
+                            freq: DataSanitizer.normalizarFrequencia(r['INDICE FREQUENCIA ANUAL']),
+                            situacao: r['SITUAÇÃO '] || 'OK'
+                        });
+                    });
+
+                    window.datasetURE = Object.values(escolasMap);
+                    PortalCore.popularSeletor(window.datasetURE);
+                    AnalyticsCore.init(window.datasetURE);
+                    alert(`Sucesso! ${window.datasetURE.length} escolas carregadas e indexadas.`);
+                };
+                reader.readAsArrayBuffer(file);
+            }
+        };
+
+        // Controller do Boletim Escolar
+        const PortalCore = {
+            chartInstance: null,
+
+            popularSeletor: function(lista) {
+                const select = document.getElementById('selectEscola');
+                select.innerHTML = '';
+                lista.forEach((e, idx) => {
+                    let opt = document.createElement('option');
+                    opt.value = idx;
+                    opt.textContent = e.nome;
+                    select.appendChild(opt);
+                });
+                this.carregarEscola(0);
+            },
+
+            carregarEscola: function(index) {
+                const escola = window.datasetURE[index];
+                if (!escola) return;
+
+                document.getElementById('nomeEscola').innerText = escola.nome;
+                
+                let somaP = 0, countP = 0, somaFreq = 0;
+                escola.turmas.forEach(t => {
+                    const nota = escola.temP3 && t.p3 !== null ? t.p3 : t.p2;
+                    if (nota !== null) { somaP += nota; countP++; }
+                    somaFreq += t.freq;
+                });
+
+                const mediaEscola = countP > 0 ? somaP / countP : 0;
+                const freqEscola = somaFreq / escola.turmas.length;
+
+                document.getElementById('kpiMediaGeral').innerText = mediaEscola.toFixed(2).replace('.', ',');
+                document.getElementById('kpiFreqGlobal').innerText = freqEscola.toFixed(2).replace('.', ',') + '%';
+                document.getElementById('kpiMetaIdesp').innerText = escola.metaIDESP.toFixed(2).replace('.', ',');
+
+                const superouIDESP = mediaEscola >= escola.metaIDESP;
+                const badgeMeta = document.getElementById('kpiMetaBadge');
+                badgeMeta.className = `delta-tag ${superouIDESP ? 'delta-pos' : 'delta-neg'}`;
+                badgeMeta.innerText = superouIDESP ? 'Meta Atingida' : 'Abaixo da Meta';
+
+                const superouIFA = freqEscola >= escola.metaIFA;
+                const badgeFreq = document.getElementById('kpiFreqBadge');
+                badgeFreq.className = `delta-tag ${superouIFA ? 'delta-pos' : 'delta-neg'}`;
+                badgeFreq.innerText = superouIFA ? 'IFA Atingido' : 'IFA Abaixo';
+                document.getElementById('kpiFreqSub').innerText = `Meta IFA: ${escola.metaIFA.toFixed(1).replace('.', ',')}%`;
+
+                this.renderizarTabelaTurmas(escola);
+                this.renderizarComparativoSegmento(escola);
+                this.renderizarGrafico(escola, mediaEscola);
+            },
+
+            renderizarTabelaTurmas: function(escola) {
+                const tbody = document.getElementById('tbodyTurmas');
+                tbody.innerHTML = '';
+
+                document.querySelectorAll('.p3-column').forEach(el => {
+                    el.style.display = escola.temP3 ? 'table-cell' : 'none';
+                });
+
+                escola.turmas.forEach(t => {
+                    const ult = escola.temP3 && t.p3 !== null ? t.p3 : t.p2;
+                    const evo = (ult !== null && t.saresp !== null) ? ult - t.saresp : 0;
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td style="text-align: left; font-weight: 700;">${t.serie}</td>
+                            <td>${t.saresp !== null ? t.saresp.toFixed(2).replace('.', ',') : '-'}</td>
+                            <td>${t.p1 !== null ? t.p1.toFixed(2).replace('.', ',') : '-'}</td>
+                            <td>${t.p2 !== null ? t.p2.toFixed(2).replace('.', ',') : '-'}</td>
+                            ${escola.temP3 ? `<td>${t.p3 !== null ? t.p3.toFixed(2).replace('.', ',') : '-'}</td>` : ''}
+                            <td><span class="delta-tag ${evo >= 0 ? 'delta-pos' : 'delta-neg'}">${evo >= 0 ? '+' : ''}${evo.toFixed(2).replace('.', ',')}</span></td>
+                            <td><span class="delta-tag ${t.situacao === 'OK' ? 'delta-pos' : 'delta-neg'}">${t.situacao}</span></td>
+                        </tr>
+                    `;
+                });
+            },
+
+            renderizarComparativoSegmento: function(escola) {
+                const afTurmas = escola.turmas.filter(t => t.sec === 'AF');
+                const emTurmas = escola.turmas.filter(t => t.sec === 'EM');
+
+                const calcMedia = (arr) => arr.length ? (arr.reduce((acc, t) => acc + (t.p2 || 0), 0) / arr.length).toFixed(2).replace('.', ',') : '-';
+                const calcFreq = (arr) => arr.length ? (arr.reduce((acc, t) => acc + t.freq, 0) / arr.length).toFixed(2).replace('.', ',') + '%' : '-';
+
+                document.getElementById('afMedia').innerText = calcMedia(afTurmas);
+                document.getElementById('afFreq').innerText = calcFreq(afTurmas);
+                document.getElementById('emMedia').innerText = calcMedia(emTurmas);
+                document.getElementById('emFreq').innerText = calcFreq(emTurmas);
+            },
+
+            renderizarGrafico: function(escola, mediaAtual) {
+                const ctx = document.getElementById('evolutionChart').getContext('2d');
+                if (this.chartInstance) this.chartInstance.destroy();
+
+                const sarespMedia = escola.turmas.reduce((acc, t) => acc + (t.saresp || 0), 0) / escola.turmas.length;
+                const p1Media = escola.turmas.reduce((acc, t) => acc + (t.p1 || 0), 0) / escola.turmas.length;
+
+                const labels = ['SARESP', '1ª Prova Paulista', '2ª Prova Paulista'];
+                const dataResultados = [sarespMedia, p1Media, mediaAtual];
+
+                if (escola.temP3) {
+                    labels.push('3ª Prova Paulista');
+                    const p3Media = escola.turmas.reduce((acc, t) => acc + (t.p3 || 0), 0) / escola.turmas.length;
+                    dataResultados.push(p3Media);
+                }
+
+                const dataMeta = new Array(labels.length).fill(escola.metaIDESP);
+
+                this.chartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'Desempenho Real (Escola)',
+                                data: dataResultados,
+                                borderColor: '#10b981',
+                                backgroundColor: 'rgba(16, 185, 129, 0.08)',
+                                borderWidth: 3,
+                                pointRadius: 6,
+                                pointBackgroundColor: '#10b981',
+                                fill: true,
+                                tension: 0.2
+                            },
+                            {
+                                label: 'Meta IDESP 2026 (Ouro)',
+                                data: dataMeta,
+                                borderColor: '#f59e0b',
+                                borderWidth: 2,
+                                borderDash: [6, 6],
+                                pointRadius: 0,
+                                fill: false
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: true, position: 'top' }
+                        },
+                        scales: {
+                            y: { min: 0, max: 10, ticks: { stepSize: 2 } }
+                        }
+                    }
+                });
+            }
+        };
+
+        // Analytics Regional com Filtro Expandido e Paginação Integrada
+        const AnalyticsCore = {
+            dataset: [],
+            datasetFiltrado: [],
+            paginaAtual: 1,
+            itensPorPagina: 10,
+
+            init: function(data) {
+                this.dataset = data;
+                this.datasetFiltrado = data;
+                this.paginaAtual = 1;
+                this.renderizar();
+            },
+
+            setItensPorPagina: function(qtd) {
+                this.itensPorPagina = parseInt(qtd);
+                this.paginaAtual = 1;
+                this.renderizar();
+            },
+
+            mudarPagina: function(delta) {
+                const totalPaginas = Math.ceil(this.datasetFiltrado.length / this.itensPorPagina);
+                const novaPagina = this.paginaAtual + delta;
+
+                if (novaPagina >= 1 && novaPagina <= totalPaginas) {
+                    this.paginaAtual = novaPagina;
+                    this.renderizar();
+                }
+            },
+
+            filtrarTabela: function() {
+                const term = document.getElementById('inputSearch').value.toLowerCase();
+                const cenario = document.getElementById('filterCenario').value;
+
+                this.datasetFiltrado = this.dataset.filter(e => {
+                    const matchNome = e.nome.toLowerCase().includes(term);
+                    
+                    const ultMedia = e.turmas.reduce((acc, t) => acc + (t.p2 || 0), 0) / e.turmas.length;
+                    const freqMedia = e.turmas.reduce((acc, t) => acc + t.freq, 0) / e.turmas.length;
+
+                    const atingiuIDESP = ultMedia >= e.metaIDESP;
+                    const atingiuIFA = freqMedia >= e.metaIFA;
+
+                    if (!matchNome) return false;
+
+                    switch (cenario) {
+                        case 'IDESP_OK':     return atingiuIDESP;
+                        case 'IDESP_NOK':    return !atingiuIDESP;
+                        case 'IFA_OK':       return atingiuIFA;
+                        case 'IFA_NOK':      return !atingiuIFA;
+                        case 'AMBAS_OK':     return atingiuIDESP && atingiuIFA;
+                        case 'APENAS_IDESP': return atingiuIDESP && !atingiuIFA;
+                        case 'APENAS_IFA':   return !atingiuIDESP && atingiuIFA;
+                        case 'AMBAS_NOK':    return !atingiuIDESP && !atingiuIFA;
+                        case 'TODOS':
+                        default:             return true;
+                    }
+                });
+
+                this.paginaAtual = 1;
+                this.renderizar();
+            },
+
+            renderizar: function() {
+                const tbody = document.getElementById('tbodyRegional');
+                tbody.innerHTML = '';
+
+                const inicio = (this.paginaAtual - 1) * this.itensPorPagina;
+                const fim = inicio + this.itensPorPagina;
+                const paginaEscolas = this.datasetFiltrado.slice(inicio, fim);
+
+                paginaEscolas.forEach(e => {
+                    const ultMedia = e.turmas.reduce((acc, t) => acc + (t.p2 || 0), 0) / e.turmas.length;
+                    const diff = ultMedia - e.metaIDESP;
+                    const freqMedia = e.turmas.reduce((acc, t) => acc + t.freq, 0) / e.turmas.length;
+
+                    const okIDESP = ultMedia >= e.metaIDESP;
+                    const okIFA = freqMedia >= e.metaIFA;
+
+                    let statusBadge = '';
+                    if (okIDESP && okIFA) {
+                        statusBadge = '<span class="delta-tag delta-pos">🎯 IDESP e IFA OK</span>';
+                    } else if (okIDESP && !okIFA) {
+                        statusBadge = '<span class="delta-tag delta-neu">📈 IDESP OK (IFA Abaixo)</span>';
+                    } else if (!okIDESP && okIFA) {
+                        statusBadge = '<span class="delta-tag delta-neu">🙋 IFA OK (IDESP Abaixo)</span>';
+                    } else {
+                        statusBadge = '<span class="delta-tag delta-neg">⚠️ IDESP e IFA Abaixo</span>';
+                    }
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td style="text-align: left; font-weight: 700;">${e.nome}</td>
+                            <td>${ultMedia.toFixed(2).replace('.', ',')}</td>
+                            <td>${e.metaIDESP.toFixed(2).replace('.', ',')}</td>
+                            <td><span class="delta-tag ${diff >= 0 ? 'delta-pos' : 'delta-neg'}">${diff >= 0 ? '+' : ''}${diff.toFixed(2).replace('.', ',')}</span></td>
+                            <td>${freqMedia.toFixed(2).replace('.', ',')}%</td>
+                            <td>${statusBadge}</td>
+                        </tr>
+                    `;
+                });
+
+                const totalPaginas = Math.ceil(this.datasetFiltrado.length / this.itensPorPagina) || 1;
+                document.getElementById('infoPagina').innerText = `Página ${this.paginaAtual} de ${totalPaginas} (${this.datasetFiltrado.length} escolas)`;
+                document.getElementById('btnAnt').disabled = this.paginaAtual === 1;
+                document.getElementById('btnProx').disabled = this.paginaAtual >= totalPaginas;
+            }
+        };
+    </script>
+</body>
+</html>
